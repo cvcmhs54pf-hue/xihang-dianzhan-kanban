@@ -65,6 +65,16 @@ tr:hover td{background:#f8fbff}
 .kv .k{color:var(--sub)}.kv .v{word-break:break-all}
 .close{float:right;cursor:pointer;color:var(--sub);font-size:22px;line-height:1}
 .note{background:#fff8e8;border:1px solid #ffe0a3;color:#8a6100;padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:14px}
+.multiwrap{position:relative;display:inline-block}
+.multiwrap .mt{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:13px;cursor:pointer;min-width:118px;text-align:left}
+.multiwrap .mt:hover{border-color:var(--accent)}
+.multiwrap .ml{display:none;position:absolute;top:calc(100% + 4px);left:0;min-width:210px;max-height:330px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(20,40,80,.16);padding:8px;z-index:40}
+.multiwrap.open .ml{display:block}
+.multiwrap .ma{display:flex;gap:6px;border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:6px}
+.multiwrap .ma button{padding:3px 9px;font-size:12px;border:1px solid var(--line);background:#f7f9fc;border-radius:5px;cursor:pointer;color:var(--ink)}
+.multiwrap .ma button:hover{border-color:var(--accent);color:var(--accent)}
+.multiwrap .mi{display:flex;align-items:center;gap:7px;padding:5px 6px;font-size:13px;cursor:pointer;border-radius:4px}
+.multiwrap .mi:hover{background:#f2f7fd}
 .foot{text-align:center;color:#9aa7b8;font-size:11.5px;padding:20px 0 6px}
 .preview-doc{background:#fff;color:#1f2d3d;font-size:14px;line-height:1.75;padding:10px 4px}
 .preview-doc h1,.preview-doc h2,.preview-doc h3{color:#0e2a52;margin:14px 0 8px}
@@ -156,6 +166,65 @@ function fillSelect(id, arr){
   arr.forEach(v=>{ if(v && ![...el.options].some(o=>o.value===v)){ const o=document.createElement('option');o.value=v;o.textContent=v;el.appendChild(o);} });
 }
 
+// 多选筛选组件：把原生 select 包装成带全选/反选/清空的下拉
+const MULTI={};
+function multiVals(id){ return MULTI[id]?[...MULTI[id]]:[]; }
+function multiClear(id){
+  if(MULTI[id]) MULTI[id].clear();
+  const wrap=document.getElementById('mw_'+id);
+  if(wrap){wrap.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=false);syncMultiLabel(id);}
+  fireFilter(id);
+}
+function syncMultiLabel(id){
+  const wrap=document.getElementById('mw_'+id); if(!wrap)return;
+  const n=MULTI[id]?MULTI[id].size:0, total=wrap.querySelectorAll('input[type=checkbox]').length;
+  const trig=wrap.querySelector('.mt');
+  trig.textContent = n===0 ? wrap.dataset.label : (n===total ? wrap.dataset.label+'（全）' : wrap.dataset.label+'('+n+')');
+}
+function fireFilter(id){ const el=document.getElementById(id); if(el)el.dispatchEvent(new Event('input',{bubbles:true})); }
+function makeMulti(id,label,onChange){
+  const sel=document.getElementById(id); if(!sel)return;
+  const wrap=document.createElement('div'); wrap.className='multiwrap'; wrap.id='mw_'+id; wrap.dataset.label=label;
+  sel.style.display='none'; sel.parentNode.insertBefore(wrap,sel);
+  const trig=document.createElement('button'); trig.type='button'; trig.className='mt'; trig.textContent=label;
+  const list=document.createElement('div'); list.className='ml';
+  const bar=document.createElement('div'); bar.className='ma';
+  bar.innerHTML='<button type="button" data-a="all">全选</button><button type="button" data-a="inv">反选</button><button type="button" data-a="none">清空</button>';
+  list.appendChild(bar);
+  wrap.appendChild(trig); wrap.appendChild(list);
+  MULTI[id]=new Set();
+  function rebuild(){
+    const opts=[...sel.options].filter(o=>o.value!=='').map(o=>o.value);
+    list.querySelectorAll('.mi').forEach(e=>e.remove());
+    opts.forEach(v=>{
+      const lab=document.createElement('label'); lab.className='mi';
+      lab.innerHTML='<input type="checkbox" data-v="'+esc(v)+'"><span>'+esc(v)+'</span>';
+      list.appendChild(lab);
+    });
+    list.querySelectorAll('.mi input').forEach(cb=>{
+      cb.onchange=()=>{ const v=cb.dataset.v; if(cb.checked)MULTI[id].add(v); else MULTI[id].delete(v); syncMultiLabel(id); onChange(); };
+    });
+    syncMultiLabel(id);
+  }
+  bar.querySelectorAll('button').forEach(b=>{
+    b.onclick=e=>{
+      e.stopPropagation();
+      const opts=[...sel.options].filter(o=>o.value!=='').map(o=>o.value);
+      const a=b.dataset.a;
+      if(a==='all') opts.forEach(v=>MULTI[id].add(v));
+      else if(a==='none') MULTI[id].clear();
+      else opts.forEach(v=>{ if(MULTI[id].has(v))MULTI[id].delete(v); else MULTI[id].add(v); });
+      list.querySelectorAll('.mi input').forEach(cb=>cb.checked=MULTI[id].has(cb.dataset.v));
+      syncMultiLabel(id); onChange();
+    };
+  });
+  trig.onclick=e=>{ e.stopPropagation(); const was=wrap.classList.contains('open'); document.querySelectorAll('.multiwrap.open').forEach(w=>w.classList.remove('open')); if(!was)wrap.classList.add('open'); };
+  list.onclick=e=>e.stopPropagation();
+  wrap._rebuild=rebuild;
+  rebuild();
+}
+document.addEventListener('click',()=>document.querySelectorAll('.multiwrap.open').forEach(w=>w.classList.remove('open')));
+
 function init(){
   $('#subtitle').textContent = '数据快照 '+D.generated+' ｜ 数据源 '+D.source_total.toLocaleString()+' 座电站 ｜ 当前出函品牌：'+(D.enabled_brands.join('、')||'全部')+' ｜ 离线本地看板';
   // 全部指标卡按天合品牌口径统计
@@ -174,6 +243,12 @@ function init(){
   fillSelect('#fTeam',[...new Set(D.projects.map(p=>p.team))].sort());
   fillSelect('#fStatus',[...new Set(D.projects.map(p=>p.ost))].sort());
   fillSelect('#fAssignee',[...new Set(D.letters.map(p=>p.assignee))].sort());
+  makeMulti('fBrand','全部品牌',filter1);
+  makeMulti('fTeam','全部团队',filter1);
+  makeMulti('fStatus','全部状态',filter1);
+  makeMulti('fFlag','全部标记',filter1);
+  makeMulti('fKind','全部类型',filter2);
+  makeMulti('fAssignee','全部负责人',filter2);
 
   $('#th1').innerHTML=['申请公文号','品牌','团队','类型','代理商/公司','省份','发货日期','发货天数','完工','并网','容量(W)','用户姓名','联系电话','状态','标记'].map(x=>`<th data-k="${x}">${x}</th>`).join('');
   $('#th2').innerHTML=['函件编号','类型','日期','电站编号','代理商/公司','用户','团队','负责人','超期天数','金额(元)','协议编号','打款到期','状态','函件文件'].map(x=>`<th>${x}</th>`).join('');
@@ -188,11 +263,11 @@ function bind(){
     document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on'));
     t.classList.add('on'); $('#'+t.dataset.p).classList.add('on');
   });
-  ['#q','#fBrand','#fTeam','#fStatus','#fFlag'].forEach(s=>$(s).addEventListener('input',filter1));
+  $('#q').addEventListener('input',filter1);
   $('#full').onchange=e=>{showFull=e.target.checked;render1();};
-  $('#reset').onclick=()=>{['#q','#fBrand','#fTeam','#fStatus','#fFlag'].forEach(s=>$(s).value='');filter1();};
-  ['#q2','#fKind','#fAssignee'].forEach(s=>$(s).addEventListener('input',filter2));
-  $('#reset2').onclick=()=>{['#q2','#fKind','#fAssignee'].forEach(s=>$(s).value='');filter2();};
+  $('#reset').onclick=()=>{$('#q').value='';['fBrand','fTeam','fStatus','fFlag'].forEach(multiClear);filter1();};
+  $('#q2').addEventListener('input',filter2);
+  $('#reset2').onclick=()=>{$('#q2').value='';['fKind','fAssignee'].forEach(multiClear);filter2();};
   $('#pageSize').onchange=e=>{
     PAGE=parseInt(e.target.value)||20;
     ['p1','p2'].forEach(k=>state[k].page=1);
@@ -215,12 +290,12 @@ function page(n,d){state['p'+n].page=Math.max(1,state['p'+n].page+d);render(n);}
 function render(n){ if(n===1)render1();else render2(); }
 
 function filter1(){
-  const q=$('#q').value.trim().toLowerCase(),b=$('#fBrand').value,t=$('#fTeam').value,s=$('#fStatus').value,f=$('#fFlag').value;
+  const q=$('#q').value.trim().toLowerCase(),b=multiVals('fBrand'),t=multiVals('fTeam'),s=multiVals('fStatus'),f=multiVals('fFlag');
   state.p1.rows=D.projects.filter(p=>{
     // 只显示超期电站（催告/回购/不出函），已剔除与正常的不进明细
     if(!['催告','回购','不出函'].includes(p.flag))return false;
-    if(b&&p.brand!==b)return false; if(t&&p.team!==t)return false;
-    if(s&&p.ost!==s)return false; if(f&&p.flag!==f)return false;
+    if(b.length&&!b.includes(p.brand))return false; if(t.length&&!t.includes(p.team))return false;
+    if(s.length&&!s.includes(p.ost))return false; if(f.length&&!f.includes(p.flag))return false;
     if(q&&![p.id,p.company,p.owner,p.prov,p.city,p.dist].some(x=>String(x||'').toLowerCase().includes(q)))return false;
     return true;
   });
@@ -238,9 +313,9 @@ function render1(){
   $('#pg1').textContent=`第 ${pg} / ${total} 页 · 显示 ${slice.length} 条`;
 }
 function filter2(){
-  const q=$('#q2').value.trim().toLowerCase(),k=$('#fKind').value,a=$('#fAssignee').value;
+  const q=$('#q2').value.trim().toLowerCase(),k=multiVals('fKind'),a=multiVals('fAssignee');
   state.p2.rows=D.letters.filter(x=>{
-    if(k&&x.kind!==k)return false; if(a&&x.assignee!==a)return false;
+    if(k.length&&!k.includes(x.kind))return false; if(a.length&&!a.includes(x.assignee))return false;
     if(q&&![x.no,x.id,x.company,x.owner,x.team].some(v=>String(v||'').toLowerCase().includes(q)))return false;
     return true;
   });
