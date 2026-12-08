@@ -291,7 +291,7 @@ function render3(){
     <td>${x.file?`<button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">没有匹配的台账</td></tr>';
   $('#pg3').textContent=`第 ${pg} / ${total} 页 · 显示 ${s.length} 条`;
 }
-function openFile(path){ window.open('file:///' + path.replace(/^\/+/,''), '_blank'); }
+function openFile(path){ window.open(encodeURI(path.replace(/\\/g,'/')), '_blank'); }
 const STATUS_KEY='xihang_ledger_status_v1';
 function loadStatusOverrides(){ try{return JSON.parse(localStorage.getItem(STATUS_KEY)||'{}');}catch(e){return {};} }
 function applyStatusOverrides(){
