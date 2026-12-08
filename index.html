@@ -80,7 +80,7 @@ tr:hover td{background:#f8fbff}
 <div class="tabs">
   <div class="tab on" data-p="p1">超期电站明细</div>
   <div class="tab" data-p="p2">函件记录</div>
-  <div class="tab" data-p="p3">打款台账</div>
+  <div class="tab" data-p="p3">冻结/回购台账</div>
   <span class="pagesize">每页显示
     <select id="pageSize"><option value="20" selected>20</option><option value="10">10</option><option value="50">50</option><option value="100">100</option><option value="200">200</option><option value="999999">全部</option></select>
     条
@@ -121,11 +121,12 @@ tr:hover td{background:#f8fbff}
   <div class="pager"><span id="pg2"></span><span><button class="btn" id="prev2">上一页</button><button class="btn" id="next2">下一页</button></span></div>
 </div>
 
-<!-- 打款台账 -->
+<!-- 冻结/回购台账 -->
 <div class="panel" id="p3">
   <div class="toolbar">
     <input class="search" id="q3" placeholder="搜索：电站编号 / 代理商 / 负责人">
     <select id="fPay"><option value="">全部状态</option><option>待核实</option><option>已冻结</option><option>未冻结</option><option>已打款</option><option>未打款</option><option>待发起扣款</option><option>已扣款</option></select>
+    <select id="fKind3"><option value="">全部出函类型</option><option>催告</option><option>回购</option><option>催告/回购</option></select>
     <button class="btn" id="reset3">重置</button>
     <span class="tip" id="cnt3"></span>
   </div>
@@ -174,7 +175,7 @@ function init(){
     ['天合回购',th.filter(p=>p.flag==='回购').length,'hot'],
     ['天合不出函',th.filter(p=>p.flag==='不出函').length,''],
     ['函件记录',D.letters.length,''],
-    ['打款台账',D.ledger.length,''],
+    ['冻结/回购台账',D.ledger.length,''],
   ];
   $('#stats').innerHTML=st.map(x=>`<div class="stat ${x[2]}"><div class="n">${x[1]}</div><div class="l">${x[0]}</div></div>`).join('');
 
@@ -185,7 +186,7 @@ function init(){
 
   $('#th1').innerHTML=['申请公文号','品牌','团队','类型','代理商/公司','省份','发货日期','发货天数','完工','并网','容量(W)','用户姓名','联系电话','状态','标记'].map(x=>`<th data-k="${x}">${x}</th>`).join('');
   $('#th2').innerHTML=['函件编号','类型','日期','电站编号','代理商/公司','用户','团队','负责人','超期天数','金额(元)','协议编号','打款到期','状态','函件文件'].map(x=>`<th>${x}</th>`).join('');
-  $('#th3').innerHTML=['电站编号','代理商/公司','品牌','团队','负责人','发出日','应核实日','金额(元)','状态','函件文件'].map(x=>`<th>${x}</th>`).join('');
+  $('#th3').innerHTML=['电站编号','代理商/公司','品牌','团队','负责人','出函类型','发出日','应核实日','金额(元)','状态','函件文件'].map(x=>`<th>${x}</th>`).join('');
 
   applyStatusOverrides();
   bind();
@@ -208,8 +209,8 @@ function bind(){
     ['p1','p2','p3'].forEach(k=>state[k].page=1);
     render1();render2();render3();
   };
-  ['#q3','#fPay'].forEach(s=>$(s).addEventListener('input',filter3));
-  $('#reset3').onclick=()=>{['#q3','#fPay'].forEach(s=>$(s).value='');filter3();};
+  ['#q3','#fPay','#fKind3'].forEach(s=>$(s).addEventListener('input',filter3));
+  $('#reset3').onclick=()=>{['#q3','#fPay','#fKind3'].forEach(s=>$(s).value='');filter3();};
   $('#prev1').onclick=()=>page(1,-1);$('#next1').onclick=()=>page(1,1);
   $('#prev2').onclick=()=>page(2,-1);$('#next2').onclick=()=>page(2,1);
   $('#prev3').onclick=()=>page(3,-1);$('#next3').onclick=()=>page(3,1);
@@ -270,9 +271,10 @@ function render2(){
   $('#pg2').textContent=`第 ${pg} / ${total} 页 · 显示 ${s.length} 条`;
 }
 function filter3(){
-  const q=$('#q3').value.trim().toLowerCase(),p=$('#fPay').value;
+  const q=$('#q3').value.trim().toLowerCase(),p=$('#fPay').value,k=$('#fKind3').value;
   state.p3.rows=D.ledger.filter(x=>{
     if(p&&x.status!==p)return false;
+    if(k&&x.letter_kind_label!==k)return false;
     if(q&&![x.id,x.company,x.assignee,x.team].some(v=>String(v||'').toLowerCase().includes(q)))return false;
     return true;
   });
@@ -283,12 +285,13 @@ function render3(){
   const s=rows.slice((pg-1)*PAGE,pg*PAGE);
   $('#tb3').innerHTML=s.map(x=>`<tr>
     <td class="mono">${esc(x.id)}</td><td title="${esc(x.company)}">${esc(x.company).slice(0,24)}</td>
-    <td>${esc(x.brand)||'—'}</td><td>${esc(x.team)}</td><td>${esc(x.assignee)||'未分配'}</td><td>${esc(x.sent_date)}</td>
-    <td>${esc(x.payment_due)}</td><td>${x.amount===''?'—':Number(x.amount).toLocaleString()}</td>
+    <td>${esc(x.brand)||'—'}</td><td>${esc(x.team)}</td><td>${esc(x.assignee)||'未分配'}</td>
+    <td>${esc(x.letter_kind_label||'')}</td><td>${esc(x.sent_date)}</td>
+    <td>${esc(x.payment_due)}</td><td>${x.amount===''||x.amount==null?'—':Number(x.amount).toLocaleString()}</td>
     <td><select class="stsel" onchange="setStatus('${esc(x.id)}',this.value)" title="点击切换状态">
       ${['待核实','已冻结','未冻结','已打款','未打款','待发起扣款','已扣款'].map(v=>`<option ${v===x.status?'selected':''}>${v}</option>`).join('')}
     </select></td>
-    <td>${x.file?`<button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">没有匹配的台账</td></tr>';
+    <td>${x.file?`<button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">没有匹配的台账</td></tr>';
   $('#pg3').textContent=`第 ${pg} / ${total} 页 · 显示 ${s.length} 条`;
 }
 function openFile(path){ window.open(encodeURI(path.replace(/\\/g,'/')), '_blank'); }
