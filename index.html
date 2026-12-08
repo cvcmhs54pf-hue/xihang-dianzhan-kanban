@@ -66,6 +66,11 @@ tr:hover td{background:#f8fbff}
 .close{float:right;cursor:pointer;color:var(--sub);font-size:22px;line-height:1}
 .note{background:#fff8e8;border:1px solid #ffe0a3;color:#8a6100;padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:14px}
 .foot{text-align:center;color:#9aa7b8;font-size:11.5px;padding:20px 0 6px}
+.preview-doc{background:#fff;color:#1f2d3d;font-size:14px;line-height:1.75;padding:10px 4px}
+.preview-doc h1,.preview-doc h2,.preview-doc h3{color:#0e2a52;margin:14px 0 8px}
+.preview-doc p{margin:6px 0}
+.preview-doc table{border-collapse:collapse;width:100%;white-space:normal;font-size:13px;margin:10px 0}
+.preview-doc td,.preview-doc th{border:1px solid #d9e0ea;padding:6px 10px}
 </style>
 </head>
 <body>
@@ -79,8 +84,7 @@ tr:hover td{background:#f8fbff}
 
 <div class="tabs">
   <div class="tab on" data-p="p1">超期电站明细</div>
-  <div class="tab" data-p="p2">函件记录</div>
-  <div class="tab" data-p="p3">冻结/回购台账</div>
+  <div class="tab" data-p="p2">冻结/回购台账</div>
   <span class="pagesize">每页显示
     <select id="pageSize"><option value="20" selected>20</option><option value="10">10</option><option value="50">50</option><option value="100">100</option><option value="200">200</option><option value="999999">全部</option></select>
     条
@@ -121,33 +125,21 @@ tr:hover td{background:#f8fbff}
   <div class="pager"><span id="pg2"></span><span><button class="btn" id="prev2">上一页</button><button class="btn" id="next2">下一页</button></span></div>
 </div>
 
-<!-- 冻结/回购台账 -->
-<div class="panel" id="p3">
-  <div class="toolbar">
-    <input class="search" id="q3" placeholder="搜索：电站编号 / 代理商 / 负责人">
-    <select id="fPay"><option value="">全部状态</option><option>待核实</option><option>已冻结</option><option>未冻结</option><option>已打款</option><option>未打款</option><option>待发起扣款</option><option>已扣款</option></select>
-    <select id="fKind3"><option value="">全部出函类型</option><option>催告</option><option>回购</option><option>催告/回购</option></select>
-    <button class="btn" id="reset3">重置</button>
-    <span class="tip" id="cnt3"></span>
-  </div>
-  <div class="tablebox">
-    <table><thead><tr id="th3"></tr></thead><tbody id="tb3"></tbody></table>
-  </div>
-  <div class="pager"><span id="pg3"></span><span><button class="btn" id="prev3">上一页</button><button class="btn" id="next3">下一页</button></span></div>
-</div>
-
 <div class="foot">内部资料 · 请勿外传 ｜ 数据来源：内网「希航户用运营管理平台」projects.js 与本地出函清单</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><span class="close" id="close">×</span><div id="modalBody"></div></div></div>
 
+<div class="modal" id="preview"><div class="box" style="width:min(900px,96vw)"><span class="close" id="previewClose">×</span><h3 id="previewTitle" style="font-size:16px;margin-bottom:14px;color:var(--accent)"></h3><div id="previewBody" class="preview-doc"></div></div></div>
+
+<script src="mammoth.browser.min.js"></script>
 <script src="data.js?v=20261208"></script>
 <script>
 const D = window.DASH_DATA || {projects:[],letters:[],ledger:[],generated:'-',source_total:0,enabled_brands:[]};
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let PAGE = 20;
-const state = {p1:{rows:[],page:1,sort:'',desc:false},p2:{rows:[],page:1},p3:{rows:[],page:1}};
+const state = {p1:{rows:[],page:1,sort:'',desc:false},p2:{rows:[],page:1}};
 let showFull = false;
 
 function maskPhone(p){ return showFull||!p ? esc(p) : '<span class="mask">'+esc(p.slice(0,3))+'****'+esc(p.slice(-4))+'</span>'; }
@@ -174,8 +166,7 @@ function init(){
     ['天合催告',th.filter(p=>p.flag==='催告').length,'hot'],
     ['天合回购',th.filter(p=>p.flag==='回购').length,'hot'],
     ['天合不出函',th.filter(p=>p.flag==='不出函').length,''],
-    ['函件记录',D.letters.length,''],
-    ['冻结/回购台账',D.ledger.length,''],
+    ['冻结/回购台账',D.letters.length,''],
   ];
   $('#stats').innerHTML=st.map(x=>`<div class="stat ${x[2]}"><div class="n">${x[1]}</div><div class="l">${x[0]}</div></div>`).join('');
 
@@ -186,11 +177,9 @@ function init(){
 
   $('#th1').innerHTML=['申请公文号','品牌','团队','类型','代理商/公司','省份','发货日期','发货天数','完工','并网','容量(W)','用户姓名','联系电话','状态','标记'].map(x=>`<th data-k="${x}">${x}</th>`).join('');
   $('#th2').innerHTML=['函件编号','类型','日期','电站编号','代理商/公司','用户','团队','负责人','超期天数','金额(元)','协议编号','打款到期','状态','函件文件'].map(x=>`<th>${x}</th>`).join('');
-  $('#th3').innerHTML=['电站编号','代理商/公司','品牌','团队','负责人','出函类型','发出日','应核实日','金额(元)','状态','函件文件'].map(x=>`<th>${x}</th>`).join('');
 
-  applyStatusOverrides();
   bind();
-  filter1();filter2();filter3();
+  filter1();filter2();
 }
 
 function bind(){
@@ -206,14 +195,11 @@ function bind(){
   $('#reset2').onclick=()=>{['#q2','#fKind','#fAssignee'].forEach(s=>$(s).value='');filter2();};
   $('#pageSize').onchange=e=>{
     PAGE=parseInt(e.target.value)||20;
-    ['p1','p2','p3'].forEach(k=>state[k].page=1);
-    render1();render2();render3();
+    ['p1','p2'].forEach(k=>state[k].page=1);
+    render1();render2();
   };
-  ['#q3','#fPay','#fKind3'].forEach(s=>$(s).addEventListener('input',filter3));
-  $('#reset3').onclick=()=>{['#q3','#fPay','#fKind3'].forEach(s=>$(s).value='');filter3();};
   $('#prev1').onclick=()=>page(1,-1);$('#next1').onclick=()=>page(1,1);
   $('#prev2').onclick=()=>page(2,-1);$('#next2').onclick=()=>page(2,1);
-  $('#prev3').onclick=()=>page(3,-1);$('#next3').onclick=()=>page(3,1);
   document.querySelectorAll('#th1 th').forEach(th=>th.onclick=()=>{
     const k=th.dataset.k; if(state.p1.sort===k)state.p1.desc=!state.p1.desc;else{state.p1.sort=k;state.p1.desc=false;}
     const m={'申请公文号':'id','品牌':'brand','团队':'team','类型':'cls','代理商/公司':'company','省份':'prov','发货日期':'fh','发货天数':'days','完工':'wg','并网':'bw','容量(W)':'cap','用户姓名':'owner','联系电话':'phone','状态':'ost','标记':'flag'};
@@ -222,9 +208,11 @@ function bind(){
   });
   $('#close').onclick=()=>$('#modal').classList.remove('on');
   $('#modal').onclick=e=>{if(e.target===$('#modal'))$('#modal').classList.remove('on');};
+  $('#previewClose').onclick=()=>$('#preview').classList.remove('on');
+  $('#preview').onclick=e=>{if(e.target===$('#preview'))$('#preview').classList.remove('on');};
 }
 function page(n,d){state['p'+n].page=Math.max(1,state['p'+n].page+d);render(n);}
-function render(n){ if(n===1)render1();else if(n===2)render2();else render3(); }
+function render(n){ if(n===1)render1();else render2(); }
 
 function filter1(){
   const q=$('#q').value.trim().toLowerCase(),b=$('#fBrand').value,t=$('#fTeam').value,s=$('#fStatus').value,f=$('#fFlag').value;
@@ -267,45 +255,25 @@ function render2(){
     <td>${esc(x.owner)}</td><td>${esc(x.team)}</td><td>${esc(x.assignee)}</td><td>${x.days==null?'—':x.days}</td>
     <td>${x.amount===''?'待补':Number(x.amount).toLocaleString()}</td><td class="mono">${esc(x.agreement)||'—'}</td>
     <td>${esc(x.due)||'—'}</td><td>${esc(x.pay)||'—'}</td>
-    <td>${x.file?`<button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}${x.historical?'<br><span class="tag excluded">历史</span>':''}${x.archived?'<br><span class="tag excluded">旧版'+esc(x.dir)+'</span>':''}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">没有匹配的函件记录</td></tr>';
+    <td>${x.file?`<button class="btn" onclick="previewFile('${esc(x.file).replace(/\\/g,'/')}')">预览</button> <button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}${x.historical?'<br><span class="tag excluded">历史</span>':''}${x.archived?'<br><span class="tag excluded">旧版'+esc(x.dir)+'</span>':''}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">没有匹配的函件记录</td></tr>';
   $('#pg2').textContent=`第 ${pg} / ${total} 页 · 显示 ${s.length} 条`;
 }
-function filter3(){
-  const q=$('#q3').value.trim().toLowerCase(),p=$('#fPay').value,k=$('#fKind3').value;
-  state.p3.rows=D.ledger.filter(x=>{
-    if(p&&x.status!==p)return false;
-    if(k&&x.letter_kind_label!==k)return false;
-    if(q&&![x.id,x.company,x.assignee,x.team].some(v=>String(v||'').toLowerCase().includes(q)))return false;
-    return true;
-  });
-  state.p3.page=1;$('#cnt3').textContent='共 '+state.p3.rows.length+' 条';render3();
-}
-function render3(){
-  const rows=state.p3.rows,total=Math.max(1,Math.ceil(rows.length/PAGE)),pg=Math.min(state.p3.page,total);
-  const s=rows.slice((pg-1)*PAGE,pg*PAGE);
-  $('#tb3').innerHTML=s.map(x=>`<tr>
-    <td class="mono">${esc(x.id)}</td><td title="${esc(x.company)}">${esc(x.company).slice(0,24)}</td>
-    <td>${esc(x.brand)||'—'}</td><td>${esc(x.team)}</td><td>${esc(x.assignee)||'未分配'}</td>
-    <td>${esc(x.letter_kind_label||'')}</td><td>${esc(x.sent_date)}</td>
-    <td>${esc(x.payment_due)}</td><td>${x.amount===''||x.amount==null?'—':Number(x.amount).toLocaleString()}</td>
-    <td><select class="stsel" onchange="setStatus('${esc(x.id)}',this.value)" title="点击切换状态">
-      ${['待核实','已冻结','未冻结','已打款','未打款','待发起扣款','已扣款'].map(v=>`<option ${v===x.status?'selected':''}>${v}</option>`).join('')}
-    </select></td>
-    <td>${x.file?`<button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">没有匹配的台账</td></tr>';
-  $('#pg3').textContent=`第 ${pg} / ${total} 页 · 显示 ${s.length} 条`;
-}
 function openFile(path){ window.open(encodeURI(path.replace(/\\/g,'/')), '_blank'); }
-const STATUS_KEY='xihang_ledger_status_v1';
-function loadStatusOverrides(){ try{return JSON.parse(localStorage.getItem(STATUS_KEY)||'{}');}catch(e){return {};} }
-function applyStatusOverrides(){
-  const ov=loadStatusOverrides();
-  D.ledger.forEach(x=>{ if(ov[x.id])x.status=ov[x.id]; });
-}
-function setStatus(id,v){
-  const ov=loadStatusOverrides(); ov[id]=v;
-  localStorage.setItem(STATUS_KEY,JSON.stringify(ov));
-  const row=D.ledger.find(x=>x.id===id); if(row)row.status=v;
-  filter3();
+async function previewFile(path){
+  const url=encodeURI(path.replace(/\\/g,'/'));
+  const box=$('#previewBody');
+  $('#previewTitle').textContent='函件预览 · '+decodeURIComponent(url).split('/').pop();
+  box.innerHTML='<div style="color:#6b7a8f;padding:20px">正在加载函件内容…</div>';
+  $('#preview').classList.add('on');
+  try{
+    const res=await fetch(url);
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const buf=await res.arrayBuffer();
+    const result=await window.mammoth.convertToHtml({arrayBuffer:buf});
+    box.innerHTML=result.value||'<div style="color:#9aa7b8">（函件正文为空）</div>';
+  }catch(e){
+    box.innerHTML='<div style="color:#c93a1e;padding:20px">预览失败：'+esc(e.message)+'。可点「打开」下载查看。</div>';
+  }
 }
 function detail(id){
   const p=D.projects.find(x=>x.id===id); if(!p)return;
