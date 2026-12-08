@@ -254,9 +254,21 @@ function render2(){
     <td>${esc(x.day)}</td><td class="mono">${esc(x.id)}</td><td title="${esc(x.company)}">${esc(x.company).slice(0,22)}</td>
     <td>${esc(x.owner)}</td><td>${esc(x.team)}</td><td>${esc(x.assignee)}</td><td>${x.days==null?'—':x.days}</td>
     <td>${x.amount===''?'待补':Number(x.amount).toLocaleString()}</td><td class="mono">${esc(x.agreement)||'—'}</td>
-    <td>${esc(x.due)||'—'}</td><td>${esc(x.pay)||'—'}</td>
+    <td>${esc(x.due)||'—'}</td>
+    <td><select class="stsel" onchange="setLetterStatus('${esc(x.no)}',this.value)" title="点击切换状态">
+      ${['','待核实','已冻结','未冻结','已冻结未打款','已打款未解冻','已打款已解冻','待发起扣款','已扣款已解冻','已扣款未解冻'].map(v=>`<option value="${v}" ${v===(getLetterStatus(x.no)||x.pay||'')?'selected':''}>${v||'—'}</option>`).join('')}
+    </select></td>
     <td>${x.file?`<button class="btn" onclick="previewFile('${esc(x.file).replace(/\\/g,'/')}')">预览</button> <button class="btn" onclick="openFile('${esc(x.file).replace(/\\/g,'/')}')">打开</button>`:'—'}${x.historical?'<br><span class="tag excluded">历史</span>':''}${x.archived?'<br><span class="tag excluded">旧版'+esc(x.dir)+'</span>':''}</td></tr>`).join('')||'<tr><td colspan="14" class="empty">没有匹配的函件记录</td></tr>';
   $('#pg2').textContent=`第 ${pg} / ${total} 页 · 显示 ${s.length} 条`;
+}
+const LETTER_STATUS_KEY='xihang_letter_status_v1';
+const LETTER_STATUS_OPTS=['已冻结','未冻结','已冻结未打款','已打款未解冻','已打款已解冻','待发起扣款','已扣款已解冻','已扣款未解冻'];
+function loadLetterStatus(){ try{return JSON.parse(localStorage.getItem(LETTER_STATUS_KEY)||'{}');}catch(e){return {};} }
+function getLetterStatus(no){ return loadLetterStatus()[no]||''; }
+function setLetterStatus(no,v){
+  const ov=loadLetterStatus();
+  if(v) ov[no]=v; else delete ov[no];
+  localStorage.setItem(LETTER_STATUS_KEY,JSON.stringify(ov));
 }
 function openFile(path){ window.open(encodeURI(path.replace(/\\/g,'/')), '_blank'); }
 async function previewFile(path){
